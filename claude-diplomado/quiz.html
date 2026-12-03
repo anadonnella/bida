@@ -1,22 +1,56 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quiz Diplomado Claude IA</title><link rel="stylesheet" href="common.css?v=20261116b"></head><body>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quiz Diplomado Claude IA</title><link rel="stylesheet" href="common.css?v=20261203a"><style>textarea,select{font:inherit;width:100%;padding:10px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx)}textarea{min-height:90px}label.r{display:block;padding:8px 10px;border:1px solid var(--bd);border-radius:6px;margin:6px 0;background:var(--bg)}label.r input{margin-right:8px}.f{margin:18px 0 6px;font-weight:700}.err{color:#B91C1C;font-size:14px;font-weight:700}</style></head><body>
 <header><b>BIDA GLOBAL</b><h1 id="ttl">Quiz · Diplomado Claude IA</h1></header><main id="app"></main>
-<script src="config.js?v=20261116b"></script><script src="questions.js?v=20261116b"></script><script>
+<script src="config.js?v=20261203a"></script><script src="questions.js?v=20261203a"></script><script>
 const $=s=>document.querySelector(s),app=$('#app'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const V=((new URLSearchParams(location.search).get('v')||'A').toUpperCase()==='B')?'B':'A';
-const Q=window.QUIZ[V];let name='',i=0,ans=[],t0=0;
+const Q=window.QUIZ[V];let name='',i=0,ans=[],t0=0,PR=new URLSearchParams(location.search).get('prueba')==='1',DQ=(window.QUIZ.D||[]),ans2=[],j2=0,st={};
 $('#ttl').textContent='Quiz de '+(V==='A'?'entrada':'salida')+' · Diplomado Claude IA';
 function start(){app.innerHTML=`<div class="card"><p>${Q.length} preguntas de selección múltiple. No tiene nota: mide tu punto de partida y, al final, cuánto cambiaste. Al terminar verás en qué te equivocaste y cuál era la respuesta correcta.</p><p>Escribe tu <b>nombre real</b> (el mismo en los dos quizzes, para calcular tu desplazamiento).</p><input type="text" id="nm" placeholder="Nombre y apellido" autocomplete="name"><p></p><button id="go">Comenzar</button></div>${CFG.API_URL?'':'<p class="warn">Modo local de prueba: los resultados solo se guardan en este navegador.</p>'}`;
  $('#go').onclick=()=>{name=$('#nm').value.trim();if(name.length<3){$('#nm').focus();return}t0=Date.now();show()}}
 function show(){const q=Q[i];app.innerHTML=`<div class="bar"><i style="width:${i/Q.length*100}%"></i></div><p class="note">Pregunta ${i+1} de ${Q.length} · ${q.dim}</p><h2 style="font-size:19px">${q.q}</h2>${q.o.concat(['No sé / Prefiero no responder']).map((t,j)=>`<button class="opt${ans[i]===j?' sel':''}" data-j="${j}">${'ABCDE'[j]}) ${t}</button>`).join('')}<p><button class="sec" id="pv" ${i?'':'disabled'}>Anterior</button> <button id="nx" ${ans[i]==null?'disabled':''}>${i==Q.length-1?'Terminar':'Siguiente'}</button></p>`;
  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{ans[i]=+b.dataset.j;show()});
  $('#pv').onclick=()=>{i--;show()};$('#nx').onclick=()=>{if(i==Q.length-1)finish();else{i++;show()}}}
+const OP='No sé / Prefiero no responder';
+async function post(rec){if(PR)rec.prueba=true;try{if(CFG.API_URL){await fetch(CFG.API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(rec)})}else{const a=JSON.parse(localStorage.getItem('bida_quiz')||'[]');a.push(rec);localStorage.setItem('bida_quiz',JSON.stringify(a))}return true}catch(e){return false}}
 async function finish(){const dims={};let sc=0;Q.forEach((q,k)=>{const ok=ans[k]===q.k;if(ok)sc++;(dims[q.dim]=dims[q.dim]||[0,0])[1]++;if(ok)dims[q.dim][0]++});
  const rec={ts:new Date().toISOString(),version:V,nombre:name,puntaje:sc,total:Q.length,seg:Math.round((Date.now()-t0)/1000),dims,resp:ans.map(j=>'ABCDE'[j]),ok:Q.map((q,k)=>ans[k]===q.k?1:0)};
- app.innerHTML='<p>Guardando…</p>';let saved=true;
- try{if(CFG.API_URL){await fetch(CFG.API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(rec)})}
-  else{const a=JSON.parse(localStorage.getItem('bida_quiz')||'[]');a.push(rec);localStorage.setItem('bida_quiz',JSON.stringify(a))}}catch(e){saved=false}
- app.innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(name)}, tu puntaje: ${sc} de ${Q.length}</h2><p class="note">${saved?'Resultado enviado al podio.':'No se pudo guardar: avisa a la facilitadora.'}</p>
+ app.innerHTML='<p>Guardando…</p>';st={sc,dims};st.saved=await post(rec);
+ if(V==='B'&&DQ.length){j2=0;part2intro()}else result()}
+function part2intro(){app.innerHTML=`<div class="card"><h2 style="margin-top:0">Parte 1 enviada al podio ✔</h2><p>Faltan dos partes cortas:</p><p><b>Parte 2 · Dominio final.</b> 5 preguntas sobre lo que vimos entre las sesiones 3 y 5. No cuentan para el podio.</p><p><b>Parte 3 · Tu experiencia.</b> Cómo te ves hoy y, si quieres, tu testimonio.</p><button id="c2">Continuar</button></div>`;$('#c2').onclick=showD}
+function showD(){const q=DQ[j2];app.innerHTML=`<div class="bar"><i style="width:${j2/DQ.length*100}%"></i></div><p class="note">Parte 2 · Dominio final · Pregunta ${j2+1} de ${DQ.length} · ${q.dim}</p><h2 style="font-size:19px">${q.q}</h2>${q.o.concat([OP]).map((t,j)=>`<button class="opt${ans2[j2]===j?' sel':''}" data-j="${j}">${'ABCDE'[j]}) ${t}</button>`).join('')}<p><button class="sec" id="pv" ${j2?'':'disabled'}>Anterior</button> <button id="nx" ${ans2[j2]==null?'disabled':''}>${j2==DQ.length-1?'Continuar':'Siguiente'}</button></p>`;
+ document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{ans2[j2]=+b.dataset.j;showD()});
+ $('#pv').onclick=()=>{j2--;showD()};$('#nx').onclick=()=>{if(j2==DQ.length-1)part3();else{j2++;showD()}}}
+const DS=['Delegación','Descripción','Discernimiento','Diligencia'],ESC=['1 · Apenas conocía el tema','2 · Principiante','3 · Intermedio','4 · Avanzado','5 · Lo enseño a otros'];
+function part3(){const sel=id=>`<select id="${id}"><option value="">Elige…</option>${ESC.map((t,n)=>`<option value="${n+1}">${t}</option>`).join('')}</select>`;
+ const rad=(nm,arr)=>arr.map(t=>`<label class="r"><input type="radio" name="${nm}" value="${esc(t)}">${t}</label>`).join('');
+ app.innerHTML=`<div class="card"><h2 style="margin-top:0">Parte 3 · Tu experiencia</h2>
+ <p class="f">1. Autoevaluación: ¿en qué nivel estabas antes del diplomado y en cuál estás hoy?</p><p class="note">Del 1 (apenas conocía el tema) al 5 (lo enseño a otros).</p>
+ ${DS.map((d,n)=>`<p><b>${d}</b></p><table><tr><td style="width:50%">Antes${sel('ab'+n)}</td><td>Hoy${sel('ah'+n)}</td></tr></table>`).join('')}
+ <p class="f">2. ¿Cuántas horas por semana usas hoy Claude en tu trabajo real?</p>${rad('hs',['Ninguna','Menos de 1 hora','De 1 a 3 horas','De 3 a 5 horas','Más de 5 horas'])}
+ <p class="f">3. ¿Qué resultado concreto has tenido?</p>${rad('rs',['Ahorré horas medibles','Mejoré la calidad de un entregable','Evité un error','Todavía no lo aplico'])}
+ <p class="note">Si ahorraste horas, ¿cuántas al mes aproximadamente? (opcional)</p><input type="text" id="hm" inputmode="decimal" placeholder="Ej.: 6">
+ <p class="f">4. Tu testimonio (opcional)</p>
+ <p>Lo que cambió en mi forma de trabajar</p><textarea id="t1"></textarea>
+ <p>Lo que le diría a un colega</p><textarea id="t2"></textarea>
+ <p class="f">¿Autorizas usar tu testimonio?</p>${rad('au',['Sí, con mi nombre completo','Sí, solo con mi nombre de pila','Sí, de forma anónima','No autorizo su uso'])}
+ <p id="er" class="err"></p><button id="env">Enviar y ver mi resultado</button></div>`;
+ $('#env').onclick=sendP3}
+function sendP3(){const g=n=>{const e=document.querySelector('input[name='+n+']:checked');return e?e.value:''};
+ const ab=DS.map((d,n)=>$('#ab'+n).value),ah=DS.map((d,n)=>$('#ah'+n).value),hs=g('hs'),rs=g('rs'),t1=$('#t1').value.trim(),t2=$('#t2').value.trim(),au=g('au');
+ let er='';if(ab.concat(ah).some(v=>!v))er='Completa los 8 niveles de la autoevaluación.';else if(!hs||!rs)er='Responde las preguntas 2 y 3.';else if((t1||t2)&&!au)er='Elige si autorizas el uso de tu testimonio.';
+ if(er){$('#er').textContent=er;return}
+ const rec={ts:new Date().toISOString(),version:'B_PERFIL',nombre:name,d:ans2.map(j=>'ABCDE'[j]),dok:DQ.map((q,k)=>ans2[k]===q.k?1:0),ab,ah,horas:hs,resultado:rs,horasmes:$('#hm').value.trim(),t1,t2,auth:(t1||t2)?au:''};
+ $('#env').disabled=true;$('#env').textContent='Enviando…';
+ post(rec).then(ok=>{st.saved3=ok;result()})}
+function result(){const sc=st.sc,dims=st.dims,hasD=V==='B'&&DQ.length;const dsc=hasD?ans2.filter((j,k)=>j===DQ[k].k).length:0;
+ const wrong=Q.map((q,k)=>[q,k+1,ans[k]]).filter(x=>x[2]!==x[0].k).concat(hasD?DQ.map((q,k)=>[q,'D'+(k+1),ans2[k]]).filter(x=>x[2]!==x[0].k):[]);
+ const rev=wrong.length?`<h3>Revisa tus respuestas (${wrong.length} para repasar)</h3>`+wrong.map(([q,k,a])=>`<div class="card" style="border-left:6px solid #F0A500"><p><b>${k}. ${q.q}</b></p><p style="color:#B91C1C">Tu respuesta: ${'ABCDE'[a]}) ${q.o.concat([OP])[a]}</p><p style="color:#047857"><b>Respuesta correcta: ${'ABCD'[q.k]}) ${q.o[q.k]}</b></p><p class="note">${q.e||''}</p></div>`).join(''):'<p><b>¡No fallaste ninguna pregunta!</b></p>';
+ const nota=st.saved?'Resultado enviado al podio.':'No se pudo guardar: avisa a la facilitadora.';
+ const nota3=hasD?(st.saved3===false?' Tu perfil final no se pudo guardar: avisa a la facilitadora.':' Tu perfil final quedó registrado.'):'';
+ const good=sc>=7;
+ app.innerHTML=`<div class="card"><h2 style="margin-top:0">${esc(name)}, tu puntaje: ${sc} de ${Q.length}</h2><p class="note">${nota}${nota3}</p>
  <table><tr><th>Dimensión</th><th>Aciertos</th></tr>${Object.entries(dims).map(([k,v])=>`<tr><td>${k}</td><td>${v[0]} de ${v[1]}</td></tr>`).join('')}</table>
- <div class="card" style="background:${sc>=7?'#ECFDF5':'#FFF7E6'};border-left:6px solid ${sc>=7?'#10B981':'#F0A500'}"><h3 style="margin-top:0">${sc>=7?'¡Felicitaciones, '+esc(name)+'! Excelente resultado':'¡Buen comienzo, '+esc(name)+'! Aquí empieza tu crecimiento'}</h3><p>${sc>=7?'Dominas lo esencial. Cada concepto que ya manejas es una ventaja para aplicar Claude con criterio en tu trabajo diario. Sigue practicando y comparte lo que sabes con tus compañeros: enseñar es la mejor forma de afianzar.':'Este resultado no es una nota: es tu punto de partida. Repasa las dimensiones donde tuviste menos aciertos, practica cada día con una tarea real de tu trabajo y recuerda: quien se atreve a aprender hoy, lidera mañana. Con práctica, tu avance se va a notar.'}</p></div>${(()=>{const w=Q.map((q,k)=>[q,k]).filter(([q,k])=>ans[k]!==q.k);return w.length?`<h3>Revisa tus respuestas (${w.length} para repasar)</h3>${w.map(([q,k])=>`<div class="card" style="border-left:6px solid #F0A500"><p><b>${k+1}. ${q.q}</b></p><p style="color:#B91C1C">Tu respuesta: ${'ABCDE'[ans[k]]}) ${q.o.concat(['No sé / Prefiero no responder'])[ans[k]]}</p><p style="color:#047857"><b>Respuesta correcta: ${'ABCD'[q.k]}) ${q.o[q.k]}</b></p><p class="note">${q.e||''}</p></div>`).join('')}`:'<p><b>¡No fallaste ninguna pregunta!</b></p>'})()}</div>`}
+ ${hasD?`<p><b>Dominio final (no cuenta para el podio): ${dsc} de ${DQ.length}</b></p>`:''}
+ <div class="card" style="background:${good?'#ECFDF5':'#FFF7E6'};border-left:6px solid ${good?'#10B981':'#F0A500'}"><h3 style="margin-top:0">${good?'¡Felicitaciones, '+esc(name)+'! Excelente resultado':'¡Buen avance, '+esc(name)+'! Sigue construyendo'}</h3><p>${good?'Dominas lo esencial. Cada concepto que ya manejas es una ventaja para aplicar Claude con criterio en tu trabajo diario. Comparte lo que sabes con tus compañeros: enseñar es la mejor forma de afianzar.':'Este resultado no es una nota: mide tu avance. Repasa las dimensiones donde tuviste menos aciertos y practica cada día con una tarea real de tu trabajo. Con práctica, tu avance se va a notar.'}</p></div>${rev}</div>`}
 start();
 </script></body></html>
