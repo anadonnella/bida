@@ -1,0 +1,18 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Síntesis en vivo · Sesión 5 · Diplomado Claude IA</title><link rel="stylesheet" href="common.css?v=20261116b">
+<style>main{max-width:1200px}td,th{vertical-align:top;font-size:14px}td ul{margin:0;padding-left:16px}.pill{display:inline-block;background:var(--fc);border:1px solid var(--bd);border-radius:12px;padding:1px 8px;margin:1px 2px 1px 0;font-size:13px}</style></head><body>
+<header><b>BIDA GLOBAL</b><h1>Síntesis en vivo · Sesión 5</h1></header><main>
+<p class="note" id="upd"></p><p><button class="sec" id="rst">Reiniciar vista</button> <button class="sec" id="all">Ver todo</button></p><div id="v"></div></main>
+<script src="config.js?v=20261116b"></script><script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='bida_sintesis_reset';const cutoff=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return ''}};
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+let rows=[];
+async function load(){try{if(CFG.API_URL){const r=await fetch(CFG.API_URL+'?v=S5');rows=await r.json()}else rows=JSON.parse(localStorage.getItem('bida_s5')||'[]');rows=rows.filter(r=>!r.prueba&&String(r.ts)>=cutoff());$('#upd').textContent='Actualizado '+new Date().toLocaleTimeString()+' · '+rows.length+' respuestas'}catch(e){$('#upd').textContent='Sin conexión'}render()}
+function list(a){const u=[...new Set(a.filter(Boolean).map(s=>s.trim()))];return u.length?'<ul>'+u.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':''}
+function render(){const el=$('#v');if(!rows.length){el.innerHTML='<p class="card">Aún no hay respuestas.</p>';return}
+ const g={};rows.forEach(r=>{const k=norm(r.presentador);(g[k]=g[k]||{n:r.presentador,r:[]}).r.push(r)});
+ el.innerHTML='<table><tr><th>Presentador y proceso</th><th>Puerta usada</th><th>Indicador antes → después</th><th>Riesgo detectado</th><th>Quedó humano</th></tr>'+Object.values(g).map(x=>{const R=x.r,cnt={};R.forEach(r=>cnt[r.puerta]=(cnt[r.puerta]||0)+1);
+  return `<tr><td><b>${esc(x.n)}</b><br>${list(R.map(r=>r.proceso))}<span class="note">${R.length} resp.</span></td><td>${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="pill">${esc(k)} · ${v}</span>`).join('')}</td><td>${list(R.map(r=>r.antes&&r.despues?r.antes+' → '+r.despues:''))}</td><td>${list(R.map(r=>r.riesgo))}</td><td>${list(R.map(r=>r.humano))}</td></tr>`}).join('')+'</table>'}
+$('#rst').onclick=()=>{if(confirm('¿Reiniciar la vista? Las respuestas siguen guardadas en la hoja.')){try{localStorage.setItem(KEY,new Date().toISOString())}catch(e){}load()}};$('#all').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}load()};
+load();setInterval(load,5000);
+</script></body></html>
