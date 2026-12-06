@@ -1,0 +1,51 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Asistencia · Diplomado Claude IA</title><link rel="stylesheet" href="common.css?v=20261116b">
+<style>label.l{display:block;font-weight:700;margin:14px 0 6px}select{font:inherit;width:100%;padding:13px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx)}
+.ck{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0;padding:14px;border:2px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-weight:400;text-align:left;font-size:17px}
+.ck i{flex:0 0 28px;height:28px;border:2px solid var(--gr);border-radius:6px;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;color:#fff}
+.ck.on{border-color:var(--am);background:var(--fc)}.ck.on i{background:var(--am);border-color:var(--am)}.ck b{font-weight:700}.ck span{color:var(--gr);font-size:14px}
+.ck.no.on{border-color:var(--gr)}.ck.no.on i{background:var(--gr);border-color:var(--gr)}
+.ok{background:#DCFCE7;color:#14532D;padding:12px 14px;border-radius:6px;margin:12px 0;font-size:17px}.err{color:#B91C1C;font-size:15px;margin-top:8px;font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 2px}.row button{padding:8px 12px;font-size:14px}</style></head><body>
+<header><b>BIDA GLOBAL</b><h1 id="tt">Asistencia a clases</h1></header><main>
+<div id="msg"></div>
+<p class="note" id="ld">Cargando…</p>
+<form id="f" class="card" autocomplete="off" style="display:none">
+<label class="l" for="nm">1. Tu nombre</label>
+<select id="nm"></select>
+<input type="text" id="otro" placeholder="Escribe tu nombre completo" style="display:none;margin-top:8px">
+<label class="l">2. Marca todas las clases a las que asististe</label>
+<div class="row"><button type="button" class="sec" id="all">Marcar todas</button><button type="button" class="sec" id="clr">Desmarcar</button></div>
+<div id="cl"></div>
+<div class="err" id="er"></div>
+<p><button type="submit" id="go">Enviar mi asistencia</button></p>
+<p class="note">Si te equivocas, vuelve a enviar: el último envío reemplaza al anterior.</p>
+</form>
+<script src="config.js?v=20261116b"></script><script>
+const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),KEY=Q.get('c')||'ASIST',prueba=Q.get('prueba')==='1';
+let CL=[],sel=[],none=false;
+function draw(){const h=CL.map((c,i)=>`<button type="button" class="ck ${sel[i]?'on':''}" data-i="${i}"><i>${sel[i]?'✓':''}</i><div><b>${c.clase}</b> <span>· ${c.fecha}</span></div></button>`).join('')+`<button type="button" class="ck no ${none?'on':''}" data-i="none"><i>${none?'✓':''}</i><div><b>No asistí a ninguna</b></div></button>`;$('#cl').innerHTML=h}
+$('#cl').onclick=e=>{const b=e.target.closest('.ck');if(!b)return;const i=b.dataset.i;if(i==='none'){none=!none;if(none)sel=sel.map(()=>0)}else{sel[+i]=sel[+i]?0:1;if(sel[+i])none=false}draw()};
+$('#all').onclick=()=>{sel=sel.map(()=>1);none=false;draw()};$('#clr').onclick=()=>{sel=sel.map(()=>0);none=false;draw()};
+$('#nm').onchange=()=>{$('#otro').style.display=$('#nm').value==='__otro'?'block':'none'};
+async function init(){
+ try{const r=await fetch(CFG.API_URL+'?v='+encodeURIComponent(KEY)),d=await r.json();if(!d.clases||!d.clases.length)throw 0;
+  CL=d.clases;sel=CL.map(()=>0);$('#tt').textContent='Asistencia · '+(d.curso||'Diplomado');
+  const names=d.roster.map(x=>x.nombre).sort((a,b)=>a.localeCompare(b,'es'));
+  $('#nm').innerHTML='<option value="">Elige tu nombre…</option>'+names.map(n=>`<option>${n}</option>`).join('')+'<option value="__otro">Mi nombre no está en la lista</option>';
+  try{const s=localStorage.getItem('bida_asist_nm_'+KEY);if(s&&names.includes(s))$('#nm').value=s}catch(e){}
+  draw();$('#ld').style.display='none';$('#f').style.display='block';
+ }catch(x){$('#ld').innerHTML='No se pudo cargar el formulario. Revisa tu conexión y <a href="">recarga la página</a>.'}}
+$('#f').onsubmit=async e=>{e.preventDefault();$('#er').textContent='';
+ let nm=$('#nm').value,enl=true;if(nm==='__otro'){nm=$('#otro').value.trim();enl=false;if(nm.split(/\s+/).filter(Boolean).length<2){$('#er').textContent='Escribe tu nombre y apellido.';return}}
+ if(!nm){$('#er').textContent='Elige tu nombre.';return}
+ if(!none&&!sel.some(Boolean)){$('#er').textContent='Marca las clases a las que asististe, o "No asistí a ninguna".';return}
+ const rec={ts:new Date().toISOString(),version:KEY,nombre:nm,enlista:enl,clases:sel.slice(),prueba};
+ $('#go').disabled=true;
+ try{await fetch(CFG.API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(rec)});
+  try{if(enl)localStorage.setItem('bida_asist_nm_'+KEY,nm)}catch(e){}
+  const k=sel.filter(Boolean).length;$('#f').style.display='none';
+  $('#msg').innerHTML=`<div class="ok"><b>Listo, ${nm.split(',').pop().trim().split(' ')[0]}.</b> Registramos ${k} de ${CL.length} clases.<br><span style="font-size:14px">Si te equivocaste, abre este enlace de nuevo y vuelve a enviar.</span></div>`;window.scrollTo({top:0,behavior:'smooth'});
+ }catch(x){$('#er').textContent='No se pudo enviar. Revisa tu conexión e inténtalo otra vez.'}
+ $('#go').disabled=false};
+init();
+</script></main></body></html>
